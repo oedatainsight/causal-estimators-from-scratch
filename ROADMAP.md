@@ -1,0 +1,22 @@
+# Roadmap
+
+Each item is one estimator (or one piece of supporting machinery) with tests
+that check it against simulated data where the true effect is known.
+
+- [x] Simulator with a known average treatment effect and tunable confounding
+- [x] Difference in means (the baseline, and why it fails under confounding)
+- [ ] Regression adjustment with robust standard errors
+- [ ] Logistic regression fitted by Newton's method (for propensity scores)
+- [ ] Inverse propensity weighting (Horvitz-Thompson and Hajek)
+- [ ] Overlap diagnostics: propensity histograms, effective sample size, trimming
+- [ ] Covariate balance table (standardised mean differences before and after weighting)
+- [ ] Doubly robust estimator (AIPW)
+- [ ] Nearest-neighbour matching on the propensity score
+- [ ] Simulator with a misspecified outcome model, to show where each estimator breaks
+- [ ] Difference-in-differences with a panel simulator and a parallel-trends check
+- [ ] Instrumental variables (Wald and two-stage least squares) with a weak-instrument warning
+- [ ] Sensitivity analysis: E-values and a simple omitted-confounder bound
+- [ ] Heterogeneous effects: T-learner and S-learner on a simulator with effect modification
+- [ ] Bootstrap confidence intervals as an alternative to the analytic ones
+- [ ] `compare` command that runs every estimator on one dataset and prints a table
+- [ ] Worked notebook: one dataset, every estimator, what each one assumes
