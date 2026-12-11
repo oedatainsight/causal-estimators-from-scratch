@@ -55,3 +55,36 @@ def difference_in_means(t: np.ndarray, y: np.ndarray) -> Estimate:
     value = treated.mean() - control.mean()
     se = np.sqrt(treated.var(ddof=1) / treated.size + control.var(ddof=1) / control.size)
     return Estimate(float(value), float(se), int(y.size), "difference_in_means")
+
+
+def regression_adjustment(X: np.ndarray, t: np.ndarray, y: np.ndarray) -> Estimate:
+    """Coefficient on treatment from an OLS fit of ``y`` on ``[1, t, X]``.
+
+    Identifies the ATE when the covariates capture all confounding and the
+    outcome really is linear in them with a constant effect. If the outcome
+    model is wrong, so is the answer; the weighting estimators do not lean on
+    this assumption.
+
+    The standard error is heteroskedasticity-robust (HC1).
+    """
+    t, y = _check_inputs(t, y)
+    X = np.asarray(X, dtype=float)
+    if X.ndim == 1:
+        X = X[:, None]
+    if X.ndim != 2 or X.shape[0] != y.shape[0]:
+        raise ValueError("X must have one row per unit")
+
+    n = y.size
+    design = np.column_stack([np.ones(n), t, X])
+    k = design.shape[1]
+    if n <= k:
+        raise ValueError("need more units than regression coefficients")
+
+    gram_inv = np.linalg.pinv(design.T @ design)
+    beta = gram_inv @ design.T @ y
+    residuals = y - design @ beta
+    meat = (design * residuals[:, None] ** 2).T @ design
+    covariance = gram_inv @ meat @ gram_inv * n / (n - k)
+    return Estimate(
+        float(beta[1]), float(np.sqrt(covariance[1, 1])), int(n), "regression_adjustment"
+    )

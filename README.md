@@ -18,7 +18,11 @@ pytest -q
 ## Example
 
 ```python
-from causal_estimators import simulate_confounded, difference_in_means
+from causal_estimators import (
+    simulate_confounded,
+    difference_in_means,
+    regression_adjustment,
+)
 
 data = simulate_confounded(n=20_000, ate=1.0, confounding=1.0, seed=2)
 naive = difference_in_means(data.t, data.y)
@@ -26,6 +30,10 @@ naive = difference_in_means(data.t, data.y)
 print(data.true_ate)   # 1.0
 print(naive.value)     # well above 1.0: the groups differ before treatment
 print(naive.ci)
+
+adjusted = regression_adjustment(data.X, data.t, data.y)
+print(adjusted.value)  # close to 1.0
+print(adjusted.ci)     # covers 1.0
 ```
 
 Set `confounding=0.0` and the same estimator is unbiased, because treatment is
@@ -36,6 +44,7 @@ then a fair coin flip.
 | Estimator | Assumes | Status |
 | --- | --- | --- |
 | Difference in means | Randomised treatment | Done |
+| Regression adjustment | No unmeasured confounding; outcome linear in the covariates | Done |
 
 See [ROADMAP.md](ROADMAP.md) for what comes next.
 
