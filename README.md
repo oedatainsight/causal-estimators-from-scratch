@@ -21,6 +21,7 @@ pytest -q
 from causal_estimators import (
     simulate_confounded,
     difference_in_means,
+    inverse_propensity_weighting,
     regression_adjustment,
 )
 
@@ -34,6 +35,10 @@ print(naive.ci)
 adjusted = regression_adjustment(data.X, data.t, data.y)
 print(adjusted.value)  # close to 1.0
 print(adjusted.ci)     # covers 1.0
+
+weighted = inverse_propensity_weighting(data.X, data.t, data.y)
+print(weighted.value)  # close to 1.0, without modelling the outcome
+print(weighted.ci)     # covers 1.0, wider than the regression interval
 ```
 
 Set `confounding=0.0` and the same estimator is unbiased, because treatment is
@@ -45,6 +50,7 @@ then a fair coin flip.
 | --- | --- | --- |
 | Difference in means | Randomised treatment | Done |
 | Regression adjustment | No unmeasured confounding; outcome linear in the covariates | Done |
+| Inverse propensity weighting (Horvitz-Thompson, Hajek) | No unmeasured confounding; overlap; a correct propensity model | Done |
 
 Supporting pieces:
 

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .logistic import fit_logistic
+
 _Z_95 = 1.959963984540054
 
 
@@ -88,3 +90,78 @@ def regression_adjustment(X: np.ndarray, t: np.ndarray, y: np.ndarray) -> Estima
     return Estimate(
         float(beta[1]), float(np.sqrt(covariance[1, 1])), int(n), "regression_adjustment"
     )
+
+
+def inverse_propensity_weighting(
+    X: np.ndarray | None,
+    t: np.ndarray,
+    y: np.ndarray,
+    kind: str = "hajek",
+    propensity: np.ndarray | None = None,
+) -> Estimate:
+    """Reweight each group so it looks like the whole sample, then compare.
+
+    A treated unit with propensity ``e`` stands in for ``1 / e`` units; a
+    control stands in for ``1 / (1 - e)``. Two versions:
+
+    - ``"horvitz-thompson"`` divides the weighted sums by ``n``. Unbiased when
+      the propensity is known, but adding a constant to every outcome changes
+      the answer, and a few large weights can throw it a long way.
+    - ``"hajek"`` divides each weighted sum by the sum of its own weights.
+      Slightly biased in small samples, usually much less variable, and the
+      one to use by default.
+
+    Identifies the ATE when the covariates capture all confounding and every
+    unit has some chance of either treatment (overlap). Unlike regression
+    adjustment it makes no assumption about how the outcome depends on the
+    covariates; it leans on the propensity model instead.
+
+    The propensity is estimated by logistic regression on ``X`` unless
+    ``propensity`` is given (as in an experiment with known assignment
+    probabilities), in which case ``X`` is ignored and may be ``None``.
+
+    The standard error comes from the influence function. When the propensity
+    is estimated, the influence function is first projected off the logistic
+    score, which accounts for the estimation step; skipping that projection
+    gives intervals that are too wide.
+    """
+    t, y = _check_inputs(t, y)
+    n = y.size
+    if kind not in ("hajek", "horvitz-thompson"):
+        raise ValueError('kind must be "hajek" or "horvitz-thompson"')
+
+    scores = None
+    if propensity is None:
+        if X is None:
+            raise ValueError("give either X or propensity")
+        X = np.asarray(X, dtype=float)
+        if X.ndim == 1:
+            X = X[:, None]
+        if X.ndim != 2 or X.shape[0] != n:
+            raise ValueError("X must have one row per unit")
+        e = fit_logistic(X, t).predict_proba(X)
+        scores = np.column_stack([np.ones(n), X]) * (t - e)[:, None]
+    else:
+        e = np.asarray(propensity, dtype=float)
+        if e.shape != (n,):
+            raise ValueError("propensity must have one entry per unit")
+    if not ((e > 0) & (e < 1)).all():
+        raise ValueError("propensities must be strictly between 0 and 1")
+
+    w1 = t / e
+    w0 = (1 - t) / (1 - e)
+    if kind == "horvitz-thompson":
+        value = np.mean(w1 * y) - np.mean(w0 * y)
+        influence = w1 * y - w0 * y - value
+    else:
+        mu1 = np.sum(w1 * y) / np.sum(w1)
+        mu0 = np.sum(w0 * y) / np.sum(w0)
+        value = mu1 - mu0
+        influence = w1 * (y - mu1) / np.mean(w1) - w0 * (y - mu0) / np.mean(w0)
+
+    if scores is not None:
+        projection = np.linalg.lstsq(scores, influence, rcond=None)[0]
+        influence = influence - scores @ projection
+
+    se = np.sqrt(np.mean(influence**2) / n)
+    return Estimate(float(value), float(se), int(n), f"ipw_{kind.replace('-', '_')}")
