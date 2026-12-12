@@ -46,6 +46,21 @@ then a fair coin flip.
 | Difference in means | Randomised treatment | Done |
 | Regression adjustment | No unmeasured confounding; outcome linear in the covariates | Done |
 
+Supporting pieces:
+
+- `simulate_confounded` generates a study with a known effect and a known
+  propensity score.
+- `fit_logistic` is logistic regression by Newton's method, used for the
+  propensity score. It warns instead of returning a quiet answer when the
+  covariates separate the treated from the controls perfectly.
+
+```python
+from causal_estimators import fit_logistic
+
+fit = fit_logistic(data.X, data.t)
+propensity = fit.predict_proba(data.X)  # close to data.propensity
+```
+
 See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## Conventions

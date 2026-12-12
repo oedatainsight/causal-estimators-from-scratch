@@ -6,7 +6,7 @@ that check it against simulated data where the true effect is known.
 - [x] Simulator with a known average treatment effect and tunable confounding
 - [x] Difference in means (the baseline, and why it fails under confounding)
 - [x] Regression adjustment with robust standard errors
-- [ ] Logistic regression fitted by Newton's method (for propensity scores)
+- [x] Logistic regression fitted by Newton's method (for propensity scores)
 - [ ] Inverse propensity weighting (Horvitz-Thompson and Hajek)
 - [ ] Overlap diagnostics: propensity histograms, effective sample size, trimming
 - [ ] Covariate balance table (standardised mean differences before and after weighting)
