@@ -92,6 +92,25 @@ Trimming changes the question to "the effect among the units that were kept".
 In this simulator the effect is the same for everyone, so the answer does not
 move; in general it can.
 
+- `balance_table` checks whether the weighting did its job: standardised mean
+  differences between treated and controls for each covariate, before and
+  after weighting, with anything still above 0.1 flagged. It never looks at
+  the outcome.
+
+```python
+from causal_estimators import balance_table
+
+print(balance_table(data.X, data.t, names=["age", "income", "visits"]))
+# covariate    before     after
+# age           0.803     0.005
+# income        0.590    -0.008
+# visits        0.369    -0.000
+# * weighted difference above 0.1
+```
+
+Balance on the measured covariates says nothing about confounders that were
+never measured.
+
 See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## Conventions

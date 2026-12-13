@@ -1,5 +1,6 @@
 """Causal effect estimators from scratch, tested against known truths."""
 
+from .balance import BalanceTable, balance_table, standardized_mean_differences
 from .estimators import (
     Estimate,
     difference_in_means,
@@ -19,11 +20,13 @@ from .overlap import (
 from .simulate import Dataset, simulate_confounded
 
 __all__ = [
+    "BalanceTable",
     "Dataset",
     "Estimate",
     "LogisticFit",
     "OverlapSummary",
     "PropensityHistogram",
+    "balance_table",
     "difference_in_means",
     "effective_sample_size",
     "fit_logistic",
@@ -34,6 +37,7 @@ __all__ = [
     "regression_adjustment",
     "sigmoid",
     "simulate_confounded",
+    "standardized_mean_differences",
     "trim_mask",
 ]
 __version__ = "0.1.0"
