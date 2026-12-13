@@ -7,17 +7,33 @@ from .estimators import (
     regression_adjustment,
 )
 from .logistic import LogisticFit, fit_logistic, sigmoid
+from .overlap import (
+    OverlapSummary,
+    PropensityHistogram,
+    effective_sample_size,
+    ipw_weights,
+    overlap_summary,
+    propensity_histogram,
+    trim_mask,
+)
 from .simulate import Dataset, simulate_confounded
 
 __all__ = [
     "Dataset",
     "Estimate",
     "LogisticFit",
+    "OverlapSummary",
+    "PropensityHistogram",
     "difference_in_means",
+    "effective_sample_size",
     "fit_logistic",
     "inverse_propensity_weighting",
+    "ipw_weights",
+    "overlap_summary",
+    "propensity_histogram",
     "regression_adjustment",
     "sigmoid",
     "simulate_confounded",
+    "trim_mask",
 ]
 __version__ = "0.1.0"

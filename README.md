@@ -67,6 +67,31 @@ fit = fit_logistic(data.X, data.t)
 propensity = fit.predict_proba(data.X)  # close to data.propensity
 ```
 
+- Overlap diagnostics, for checking a weighted estimate before trusting it:
+  `propensity_histogram` bins the propensities of each group (print it for a
+  back-to-back text plot), `effective_sample_size` says how many equally
+  weighted units the weighted sample is worth, `overlap_summary` collects the
+  headline numbers, and `trim_mask` picks out the units inside a propensity
+  range.
+
+```python
+from causal_estimators import overlap_summary, propensity_histogram, trim_mask
+
+poor = simulate_confounded(n=5_000, confounding=2.0, seed=4)
+print(propensity_histogram(poor.t, poor.propensity))
+summary = overlap_summary(poor.t, poor.propensity)
+print(summary.ess_treated, summary.n_treated)  # far fewer effective units than units
+
+keep = trim_mask(poor.propensity)              # propensity in [0.1, 0.9]
+trimmed = inverse_propensity_weighting(
+    None, poor.t[keep], poor.y[keep], propensity=poor.propensity[keep]
+)
+```
+
+Trimming changes the question to "the effect among the units that were kept".
+In this simulator the effect is the same for everyone, so the answer does not
+move; in general it can.
+
 See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## Conventions
