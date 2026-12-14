@@ -20,6 +20,7 @@ pytest -q
 ```python
 from causal_estimators import (
     simulate_confounded,
+    aipw,
     difference_in_means,
     inverse_propensity_weighting,
     regression_adjustment,
@@ -39,6 +40,10 @@ print(adjusted.ci)     # covers 1.0
 weighted = inverse_propensity_weighting(data.X, data.t, data.y)
 print(weighted.value)  # close to 1.0, without modelling the outcome
 print(weighted.ci)     # covers 1.0, wider than the regression interval
+
+robust = aipw(data.X, data.t, data.y)
+print(robust.value)    # close to 1.0, using both models
+print(robust.ci)       # covers 1.0, narrower than the weighting interval
 ```
 
 Set `confounding=0.0` and the same estimator is unbiased, because treatment is
@@ -51,6 +56,15 @@ then a fair coin flip.
 | Difference in means | Randomised treatment | Done |
 | Regression adjustment | No unmeasured confounding; outcome linear in the covariates | Done |
 | Inverse propensity weighting (Horvitz-Thompson, Hajek) | No unmeasured confounding; overlap; a correct propensity model | Done |
+| Doubly robust (AIPW) | No unmeasured confounding; overlap; a correct outcome model or a correct propensity model | Done |
+
+`aipw` combines the two approaches above: arm-by-arm outcome regressions,
+corrected by the propensity-weighted residuals. It stays on target when either
+model is right. The tests show each half: hand it a deliberately wrong
+propensity (a coin flip) on linear data and it still recovers the effect; give
+it an S-shaped outcome that a straight line cannot fit and the fitted
+propensity rescues it, while plain regression adjustment is off by about a
+quarter of the effect. With both models wrong it is biased like anything else.
 
 Supporting pieces:
 

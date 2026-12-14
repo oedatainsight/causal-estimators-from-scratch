@@ -165,3 +165,73 @@ def inverse_propensity_weighting(
 
     se = np.sqrt(np.mean(influence**2) / n)
     return Estimate(float(value), float(se), int(n), f"ipw_{kind.replace('-', '_')}")
+
+
+def _fit_arm(design: np.ndarray, y: np.ndarray, rows: np.ndarray) -> np.ndarray:
+    """OLS of ``y`` on ``design`` within ``rows``, predicted for every unit."""
+    if rows.sum() <= design.shape[1]:
+        raise ValueError("each treatment arm needs more units than regression coefficients")
+    coef = np.linalg.lstsq(design[rows], y[rows], rcond=None)[0]
+    return design @ coef
+
+
+def aipw(
+    X: np.ndarray,
+    t: np.ndarray,
+    y: np.ndarray,
+    propensity: np.ndarray | None = None,
+) -> Estimate:
+    """Augmented inverse propensity weighting, the doubly robust estimator.
+
+    Fit an outcome regression in each arm, predict both potential outcomes
+    for everyone, then correct the predictions with the weighted residuals of
+    the units actually seen in that arm::
+
+        mu1 = mean(m1(X) + t * (y - m1(X)) / e)
+        mu0 = mean(m0(X) + (1 - t) * (y - m0(X)) / (1 - e))
+
+    If the outcome regressions are right the residuals average to zero and
+    the correction does nothing. If they are wrong but the propensity is
+    right, the weighted residuals put back exactly what the regressions
+    missed. So the estimate is consistent when either model is correct, which
+    is the "doubly robust" property; when both are wrong it has no guarantee.
+
+    Identifies the ATE under no unmeasured confounding and overlap. The
+    outcome models here are linear in ``X``, fitted separately for treated
+    and controls, so unlike ``regression_adjustment`` the effect may vary
+    with the covariates.
+
+    The propensity is estimated by logistic regression on ``X`` unless
+    ``propensity`` is given.
+
+    The standard error is the standard deviation of the influence function
+    over root ``n``. No correction for having estimated the two models is
+    needed: when both are right, their estimation error only enters the
+    estimate at second order. With one model wrong the estimate is still
+    consistent but this standard error is only approximate.
+    """
+    t, y = _check_inputs(t, y)
+    n = y.size
+    X = np.asarray(X, dtype=float)
+    if X.ndim == 1:
+        X = X[:, None]
+    if X.ndim != 2 or X.shape[0] != n:
+        raise ValueError("X must have one row per unit")
+
+    if propensity is None:
+        e = fit_logistic(X, t).predict_proba(X)
+    else:
+        e = np.asarray(propensity, dtype=float)
+        if e.shape != (n,):
+            raise ValueError("propensity must have one entry per unit")
+    if not ((e > 0) & (e < 1)).all():
+        raise ValueError("propensities must be strictly between 0 and 1")
+
+    design = np.column_stack([np.ones(n), X])
+    m1 = _fit_arm(design, y, t == 1)
+    m0 = _fit_arm(design, y, t == 0)
+
+    scores = m1 - m0 + t * (y - m1) / e - (1 - t) * (y - m0) / (1 - e)
+    value = scores.mean()
+    se = np.sqrt(np.mean((scores - value) ** 2) / n)
+    return Estimate(float(value), float(se), int(n), "aipw")

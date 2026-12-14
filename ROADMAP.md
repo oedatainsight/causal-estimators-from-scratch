@@ -10,7 +10,7 @@ that check it against simulated data where the true effect is known.
 - [x] Inverse propensity weighting (Horvitz-Thompson and Hajek)
 - [x] Overlap diagnostics: propensity histograms, effective sample size, trimming
 - [x] Covariate balance table (standardised mean differences before and after weighting)
-- [ ] Doubly robust estimator (AIPW)
+- [x] Doubly robust estimator (AIPW)
 - [ ] Nearest-neighbour matching on the propensity score
 - [ ] Simulator with a misspecified outcome model, to show where each estimator breaks
 - [ ] Difference-in-differences with a panel simulator and a parallel-trends check

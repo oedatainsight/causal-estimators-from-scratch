@@ -3,6 +3,7 @@
 from .balance import BalanceTable, balance_table, standardized_mean_differences
 from .estimators import (
     Estimate,
+    aipw,
     difference_in_means,
     inverse_propensity_weighting,
     regression_adjustment,
@@ -26,6 +27,7 @@ __all__ = [
     "LogisticFit",
     "OverlapSummary",
     "PropensityHistogram",
+    "aipw",
     "balance_table",
     "difference_in_means",
     "effective_sample_size",
