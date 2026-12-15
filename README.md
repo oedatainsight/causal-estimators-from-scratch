@@ -57,6 +57,7 @@ then a fair coin flip.
 | Regression adjustment | No unmeasured confounding; outcome linear in the covariates | Done |
 | Inverse propensity weighting (Horvitz-Thompson, Hajek) | No unmeasured confounding; overlap; a correct propensity model | Done |
 | Doubly robust (AIPW) | No unmeasured confounding; overlap; a correct outcome model or a correct propensity model | Done |
+| Nearest-neighbour matching on the propensity score (ATE, ATT) | No unmeasured confounding; overlap; a correct propensity model | Done |
 
 `aipw` combines the two approaches above: arm-by-arm outcome regressions,
 corrected by the propensity-weighted residuals. It stays on target when either
@@ -65,6 +66,31 @@ propensity (a coin flip) on linear data and it still recovers the effect; give
 it an S-shaped outcome that a straight line cannot fit and the fitted
 propensity rescues it, while plain regression adjustment is off by about a
 quarter of the effect. With both models wrong it is biased like anything else.
+
+`propensity_score_matching` pairs each unit with the units in the other group
+whose propensity score is closest (with replacement, on the log-odds scale)
+and uses their outcomes as the missing potential outcome. It answers either
+question: `estimand="ate"` for everyone, `estimand="att"` for the units that
+were treated. The tests use a study where the effect grows with a confounder,
+so the two truths are about 0.4 apart, and each estimand lands on its own.
+
+```python
+from causal_estimators import propensity_score_matching
+
+matched = propensity_score_matching(data.X, data.t, data.y)
+print(matched.value)   # close to 1.0
+print(matched.ci)      # covers 1.0, wider than the AIPW interval
+
+poor = simulate_confounded(n=2_000, confounding=2.5, seed=0)
+strict = propensity_score_matching(poor.X, poor.t, poor.y, caliper=0.1)
+print(strict.n_dropped)  # units with no match within 0.1 sd of the log-odds
+```
+
+A caliper refuses matches that are too far apart instead of forcing them.
+With poor overlap that roughly halves the spread of the estimate in the
+tests, at the price of answering for the matched units only. The standard
+error is the Abadie-Imbens one for matching with replacement and treats the
+propensity score as known.
 
 Supporting pieces:
 

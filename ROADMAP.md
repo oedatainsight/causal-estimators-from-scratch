@@ -11,7 +11,7 @@ that check it against simulated data where the true effect is known.
 - [x] Overlap diagnostics: propensity histograms, effective sample size, trimming
 - [x] Covariate balance table (standardised mean differences before and after weighting)
 - [x] Doubly robust estimator (AIPW)
-- [ ] Nearest-neighbour matching on the propensity score
+- [x] Nearest-neighbour matching on the propensity score
 - [ ] Simulator with a misspecified outcome model, to show where each estimator breaks
 - [ ] Difference-in-differences with a panel simulator and a parallel-trends check
 - [ ] Instrumental variables (Wald and two-stage least squares) with a weak-instrument warning

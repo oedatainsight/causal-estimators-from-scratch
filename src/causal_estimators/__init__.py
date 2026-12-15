@@ -9,6 +9,7 @@ from .estimators import (
     regression_adjustment,
 )
 from .logistic import LogisticFit, fit_logistic, sigmoid
+from .matching import MatchingEstimate, propensity_score_matching
 from .overlap import (
     OverlapSummary,
     PropensityHistogram,
@@ -25,6 +26,7 @@ __all__ = [
     "Dataset",
     "Estimate",
     "LogisticFit",
+    "MatchingEstimate",
     "OverlapSummary",
     "PropensityHistogram",
     "aipw",
@@ -36,6 +38,7 @@ __all__ = [
     "ipw_weights",
     "overlap_summary",
     "propensity_histogram",
+    "propensity_score_matching",
     "regression_adjustment",
     "sigmoid",
     "simulate_confounded",
