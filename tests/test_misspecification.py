@@ -15,8 +15,8 @@ from causal_estimators import (
     propensity_score_matching,
     regression_adjustment,
     simulate_confounded,
+    simulate_misspecified,
 )
-from causal_estimators.simulate import simulate_misspecified
 
 ESTIMATORS = {
     "regression": regression_adjustment,

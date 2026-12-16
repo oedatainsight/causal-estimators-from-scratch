@@ -19,7 +19,12 @@ from .overlap import (
     propensity_histogram,
     trim_mask,
 )
-from .simulate import Dataset, simulate_confounded
+from .simulate import (
+    Dataset,
+    MisspecifiedDataset,
+    simulate_confounded,
+    simulate_misspecified,
+)
 
 __all__ = [
     "BalanceTable",
@@ -27,6 +32,7 @@ __all__ = [
     "Estimate",
     "LogisticFit",
     "MatchingEstimate",
+    "MisspecifiedDataset",
     "OverlapSummary",
     "PropensityHistogram",
     "aipw",
@@ -42,6 +48,7 @@ __all__ = [
     "regression_adjustment",
     "sigmoid",
     "simulate_confounded",
+    "simulate_misspecified",
     "standardized_mean_differences",
     "trim_mask",
 ]

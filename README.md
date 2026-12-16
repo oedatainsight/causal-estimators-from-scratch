@@ -109,7 +109,7 @@ measured; only the straight-line shape the estimators assume is wrong. Over
 "Fine" means an average error under 0.04 on a true effect of 1.0.
 
 ```python
-from causal_estimators.simulate import simulate_misspecified
+from causal_estimators import simulate_misspecified
 
 curved = simulate_misspecified(n=50_000, seed=1)     # both models curved
 wrong = aipw(curved.X, curved.t, curved.y)
