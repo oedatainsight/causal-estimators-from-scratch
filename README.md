@@ -92,7 +92,38 @@ tests, at the price of answering for the matched units only. The standard
 error is the Abadie-Imbens one for matching with replacement and treats the
 propensity score as known.
 
-Supporting pieces:
+## Where each estimator breaks
+
+`simulate_misspecified` adds an S-shaped term in one covariate to the true
+outcome model, the true treatment model, or both. Every confounder is still
+measured; only the straight-line shape the estimators assume is wrong. Over
+40 simulated studies of 5,000 units, with the tests checking each cell:
+
+| True shape is curved in | Regression | IPW (Hajek) | Matching | AIPW |
+| --- | --- | --- | --- | --- |
+| Neither model | fine | fine | fine | fine |
+| Outcome only | biased | fine | fine | fine |
+| Treatment only | fine | biased | biased | fine |
+| Both | biased | biased | biased | biased |
+
+"Fine" means an average error under 0.04 on a true effect of 1.0.
+
+```python
+from causal_estimators.simulate import simulate_misspecified
+
+curved = simulate_misspecified(n=50_000, seed=1)     # both models curved
+wrong = aipw(curved.X, curved.t, curved.y)
+print(wrong.covers(curved.true_ate))                 # False, with a small se
+
+right = aipw(curved.features, curved.t, curved.y)    # X plus the curved term
+print(right.covers(curved.true_ate))                 # True
+```
+
+A confidence interval accounts for noise, not for a wrong model: more data
+only narrows it around the wrong number. Set `outcome_curve=0.0` or
+`treatment_curve=0.0` to make that model right again.
+
+## Supporting pieces
 
 - `simulate_confounded` generates a study with a known effect and a known
   propensity score.
