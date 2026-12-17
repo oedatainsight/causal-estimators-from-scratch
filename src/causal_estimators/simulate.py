@@ -133,3 +133,86 @@ def simulate_misspecified(
         true_ate=float(ate),
         features=np.column_stack([X, curve]),
     )
+
+
+@dataclass(frozen=True)
+class PanelDataset:
+    """One simulated panel: the same units observed over several periods.
+
+    Attributes:
+        y: outcomes, shape (n_units, n_periods). Row ``i`` is unit ``i``.
+        group: 1 for units that are treated from ``treatment_start`` on, 0 for
+            units that are never treated, shape (n_units,).
+        treatment_start: first treated period. Periods before it are "pre",
+            periods from it on are "post".
+        unit_effect: each unit's fixed level, shape (n_units,). Unobserved in
+            a real study; kept here so tests can see the confounding.
+        true_att: the effect of treatment on the treated units in every post
+            period.
+    """
+
+    y: np.ndarray
+    group: np.ndarray
+    treatment_start: int
+    unit_effect: np.ndarray
+    true_att: float
+
+
+def simulate_panel(
+    n_units: int = 500,
+    n_periods: int = 6,
+    treatment_start: int = 3,
+    att: float = 1.0,
+    selection: float = 1.0,
+    trend_gap: float = 0.0,
+    noise: float = 1.0,
+    seed: int | None = None,
+) -> PanelDataset:
+    """Simulate a two-group panel where treatment switches on part way through.
+
+    Each unit has a fixed level ``a_i`` and every period has a shock ``l_t``
+    shared by all units::
+
+        y[i, t] = a_i + l_t + trend_gap * g_i * t + att * g_i * (t >= start) + noise
+
+    Units join the treated group (``g_i = 1``) with probability
+    ``sigmoid(selection * a_i)``, so with ``selection > 0`` the treated start
+    out higher, and comparing the two groups after treatment is biased. The
+    fixed levels are never observed, but they are the same in every period, so
+    differencing each unit against its own past removes them.
+
+    ``trend_gap`` lets the treated group drift away from the controls by that
+    much per period even without treatment. At 0 the two groups have parallel
+    trends, the assumption difference-in-differences rests on; anything else
+    breaks it.
+    """
+    if n_units < 4:
+        raise ValueError("n_units must be at least 4")
+    if n_periods < 2:
+        raise ValueError("n_periods must be at least 2")
+    if not 1 <= treatment_start <= n_periods - 1:
+        raise ValueError("treatment_start must leave at least one pre and one post period")
+    if noise < 0:
+        raise ValueError("noise must be non-negative")
+
+    rng = np.random.default_rng(seed)
+    unit_effect = rng.normal(size=n_units)
+    group = rng.binomial(1, 1.0 / (1.0 + np.exp(-selection * unit_effect)))
+    periods = np.arange(n_periods)
+    shocks = 0.3 * periods + rng.normal(scale=0.5, size=n_periods)
+
+    g = group[:, None]
+    y = (
+        unit_effect[:, None]
+        + shocks[None, :]
+        + trend_gap * g * periods[None, :]
+        + att * g * (periods >= treatment_start)[None, :]
+        + rng.normal(scale=noise, size=(n_units, n_periods))
+    )
+    return PanelDataset(
+        y=y,
+        group=group,
+        treatment_start=int(treatment_start),
+        unit_effect=unit_effect,
+        true_att=float(att),
+    )

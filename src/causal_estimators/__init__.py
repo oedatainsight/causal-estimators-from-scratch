@@ -1,6 +1,7 @@
 """Causal effect estimators from scratch, tested against known truths."""
 
 from .balance import BalanceTable, balance_table, standardized_mean_differences
+from .did import difference_in_differences
 from .estimators import (
     Estimate,
     aipw,
@@ -22,8 +23,10 @@ from .overlap import (
 from .simulate import (
     Dataset,
     MisspecifiedDataset,
+    PanelDataset,
     simulate_confounded,
     simulate_misspecified,
+    simulate_panel,
 )
 
 __all__ = [
@@ -34,9 +37,11 @@ __all__ = [
     "MatchingEstimate",
     "MisspecifiedDataset",
     "OverlapSummary",
+    "PanelDataset",
     "PropensityHistogram",
     "aipw",
     "balance_table",
+    "difference_in_differences",
     "difference_in_means",
     "effective_sample_size",
     "fit_logistic",
@@ -49,6 +54,7 @@ __all__ = [
     "sigmoid",
     "simulate_confounded",
     "simulate_misspecified",
+    "simulate_panel",
     "standardized_mean_differences",
     "trim_mask",
 ]

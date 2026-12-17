@@ -58,6 +58,7 @@ then a fair coin flip.
 | Inverse propensity weighting (Horvitz-Thompson, Hajek) | No unmeasured confounding; overlap; a correct propensity model | Done |
 | Doubly robust (AIPW) | No unmeasured confounding; overlap; a correct outcome model or a correct propensity model | Done |
 | Nearest-neighbour matching on the propensity score (ATE, ATT) | No unmeasured confounding; overlap; a correct propensity model | Done |
+| Difference-in-differences (ATT, panel data) | Parallel trends: without treatment, both groups would have changed by the same amount | Done |
 
 `aipw` combines the two approaches above: arm-by-arm outcome regressions,
 corrected by the propensity-weighted residuals. It stays on target when either
@@ -91,6 +92,40 @@ With poor overlap that roughly halves the spread of the estimate in the
 tests, at the price of answering for the matched units only. The standard
 error is the Abadie-Imbens one for matching with replacement and treats the
 propensity score as known.
+
+## Panel data: difference-in-differences
+
+Every estimator above needs the confounders to be measured. With the same
+units observed before and after treatment, `difference_in_differences`
+compares each unit with its own past instead, so anything fixed about a unit
+cancels whether it was measured or not. It estimates the effect on the
+treated: their change from the pre periods to the post periods, minus the
+controls' change over the same time.
+
+```python
+from causal_estimators import difference_in_differences, simulate_panel
+
+panel = simulate_panel(n_units=5_000, att=1.0, selection=1.5, seed=1)
+print(panel.y.shape)   # (5000, 6): units by periods, treatment from period 3
+
+after = difference_in_means(panel.group, panel.y[:, -1])
+print(after.value)     # well above 1.0: the treated group started higher
+
+did = difference_in_differences(panel.y, panel.group, panel.treatment_start)
+print(did.value)       # close to 1.0
+print(did.ci)          # covers 1.0
+```
+
+In `simulate_panel` each unit has a fixed level that is never observed, and
+units with higher levels are more likely to be treated (`selection`). The
+standard error treats each unit's change as one observation, which is what
+clustering by unit does in the regression version; the tests check that the
+estimate equals the two-way fixed-effects coefficient and that the interval
+covers the truth about 95% of the time.
+
+The assumption is parallel trends. Set `trend_gap=0.1` and the treated group
+drifts 0.1 a period away from the controls on its own; the estimate is then
+off by 0.1 times half the number of periods, and the tests check that amount.
 
 ## Where each estimator breaks
 
