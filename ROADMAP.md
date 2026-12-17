@@ -13,7 +13,7 @@ that check it against simulated data where the true effect is known.
 - [x] Doubly robust estimator (AIPW)
 - [x] Nearest-neighbour matching on the propensity score
 - [x] Simulator with a misspecified outcome model, to show where each estimator breaks
-- [ ] Difference-in-differences with a panel simulator and a parallel-trends check
+- [x] Difference-in-differences with a panel simulator and a parallel-trends check
 - [ ] Instrumental variables (Wald and two-stage least squares) with a weak-instrument warning
 - [ ] Sensitivity analysis: E-values and a simple omitted-confounder bound
 - [ ] Heterogeneous effects: T-learner and S-learner on a simulator with effect modification

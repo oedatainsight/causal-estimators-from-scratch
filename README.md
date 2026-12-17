@@ -127,6 +127,26 @@ The assumption is parallel trends. Set `trend_gap=0.1` and the treated group
 drifts 0.1 a period away from the controls on its own; the estimate is then
 off by 0.1 times half the number of periods, and the tests check that amount.
 
+`event_study` is the usual check. It reports, for every period, how far the
+gap between the groups has moved since the last period before treatment.
+Before treatment those gaps should be zero up to noise; a joint Wald test
+says whether they are, with a chi-square p-value computed in plain Python.
+
+```python
+from causal_estimators import event_study
+
+drifting = simulate_panel(n_units=20_000, trend_gap=0.1, seed=2)
+study = event_study(drifting.y, drifting.group, drifting.treatment_start)
+print(study)                    # one row per period, the reference row marked
+print(study.values[study.pre])  # close to -0.2 and -0.1: the drift shows early
+print(study.pretrend_p_value)   # below 0.001
+```
+
+Passing the check is weaker evidence than failing it. In the tests the same
+0.1 drift, which moves the estimate by a third of the true effect, is caught
+only about half the time with 1,000 units, and almost always with 5,000. And
+parallel trends before treatment say nothing certain about after.
+
 ## Where each estimator breaks
 
 `simulate_misspecified` adds an S-shaped term in one covariate to the true

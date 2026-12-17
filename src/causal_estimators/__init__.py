@@ -1,7 +1,7 @@
 """Causal effect estimators from scratch, tested against known truths."""
 
 from .balance import BalanceTable, balance_table, standardized_mean_differences
-from .did import difference_in_differences
+from .did import EventStudy, difference_in_differences, event_study
 from .estimators import (
     Estimate,
     aipw,
@@ -33,6 +33,7 @@ __all__ = [
     "BalanceTable",
     "Dataset",
     "Estimate",
+    "EventStudy",
     "LogisticFit",
     "MatchingEstimate",
     "MisspecifiedDataset",
@@ -44,6 +45,7 @@ __all__ = [
     "difference_in_differences",
     "difference_in_means",
     "effective_sample_size",
+    "event_study",
     "fit_logistic",
     "inverse_propensity_weighting",
     "ipw_weights",
