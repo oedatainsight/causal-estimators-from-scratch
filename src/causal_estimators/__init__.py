@@ -9,6 +9,13 @@ from .estimators import (
     inverse_propensity_weighting,
     regression_adjustment,
 )
+from .iv import (
+    IVEstimate,
+    WeakInstrumentWarning,
+    first_stage_f,
+    two_stage_least_squares,
+    wald_estimate,
+)
 from .logistic import LogisticFit, fit_logistic, sigmoid
 from .matching import MatchingEstimate, propensity_score_matching
 from .overlap import (
@@ -22,9 +29,11 @@ from .overlap import (
 )
 from .simulate import (
     Dataset,
+    IVDataset,
     MisspecifiedDataset,
     PanelDataset,
     simulate_confounded,
+    simulate_iv,
     simulate_misspecified,
     simulate_panel,
 )
@@ -34,18 +43,22 @@ __all__ = [
     "Dataset",
     "Estimate",
     "EventStudy",
+    "IVDataset",
+    "IVEstimate",
     "LogisticFit",
     "MatchingEstimate",
     "MisspecifiedDataset",
     "OverlapSummary",
     "PanelDataset",
     "PropensityHistogram",
+    "WeakInstrumentWarning",
     "aipw",
     "balance_table",
     "difference_in_differences",
     "difference_in_means",
     "effective_sample_size",
     "event_study",
+    "first_stage_f",
     "fit_logistic",
     "inverse_propensity_weighting",
     "ipw_weights",
@@ -55,9 +68,12 @@ __all__ = [
     "regression_adjustment",
     "sigmoid",
     "simulate_confounded",
+    "simulate_iv",
     "simulate_misspecified",
     "simulate_panel",
     "standardized_mean_differences",
     "trim_mask",
+    "two_stage_least_squares",
+    "wald_estimate",
 ]
 __version__ = "0.1.0"

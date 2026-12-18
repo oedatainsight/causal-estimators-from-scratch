@@ -216,3 +216,77 @@ def simulate_panel(
         unit_effect=unit_effect,
         true_att=float(att),
     )
+
+
+@dataclass(frozen=True)
+class IVDataset:
+    """One simulated study with an unmeasured confounder and an instrument.
+
+    Attributes:
+        Z: instruments, shape (n, n_instruments). Each is a fair coin flip
+            (think of a randomised encouragement) that moves the treatment
+            and touches the outcome only through it.
+        X: measured covariates, shape (n, n_covariates). They affect both the
+            treatment and the outcome, and belong in both stages.
+        t: treatment dose, shape (n,). Continuous, not binary.
+        y: observed outcome, shape (n,).
+        confounder: the unmeasured confounder, shape (n,). Unobserved in a
+            real study; kept here so tests can see it.
+        true_effect: the change in ``y`` per unit of ``t``, the same for
+            everyone.
+    """
+
+    Z: np.ndarray
+    X: np.ndarray
+    t: np.ndarray
+    y: np.ndarray
+    confounder: np.ndarray
+    true_effect: float
+
+
+def simulate_iv(
+    n: int = 2_000,
+    effect: float = 1.0,
+    strength: float = 1.0,
+    confounding: float = 1.0,
+    n_instruments: int = 1,
+    n_covariates: int = 2,
+    noise: float = 1.0,
+    seed: int | None = None,
+) -> IVDataset:
+    """Simulate a study that no covariate adjustment can fix, and an instrument.
+
+    An unmeasured confounder ``u`` raises both the treatment dose and the
+    outcome::
+
+        t = strength * Z.sum(axis=1) + X @ g + confounding * u + v
+        y = effect * t + X @ b + confounding * u + noise
+
+    so regressing ``y`` on ``t`` and ``X`` is biased upward however many units
+    there are. The instruments ``Z`` are coin flips that shift ``t`` by
+    ``strength`` each and have no other route to ``y``, which is what an
+    instrumental-variables estimator needs.
+
+    ``strength`` is the first-stage coefficient on every instrument. Near 0
+    the instruments are weak: they barely move the treatment, and the IV
+    estimate becomes noisy and drifts back toward the biased regression.
+    """
+    if n < 10:
+        raise ValueError("n must be at least 10")
+    if n_instruments < 1:
+        raise ValueError("n_instruments must be at least 1")
+    if n_covariates < 0:
+        raise ValueError("n_covariates must be non-negative")
+    if noise < 0:
+        raise ValueError("noise must be non-negative")
+
+    rng = np.random.default_rng(seed)
+    Z = rng.binomial(1, 0.5, size=(n, n_instruments)).astype(float)
+    X = rng.normal(size=(n, n_covariates))
+    u = rng.normal(size=n)
+    treatment_weights = np.linspace(0.5, 0.25, n_covariates)
+    outcome_weights = np.linspace(1.0, 0.5, n_covariates)
+
+    t = strength * Z.sum(axis=1) + X @ treatment_weights + confounding * u + rng.normal(size=n)
+    y = effect * t + X @ outcome_weights + confounding * u + rng.normal(scale=noise, size=n)
+    return IVDataset(Z=Z, X=X, t=t, y=y, confounder=u, true_effect=float(effect))

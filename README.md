@@ -59,6 +59,7 @@ then a fair coin flip.
 | Doubly robust (AIPW) | No unmeasured confounding; overlap; a correct outcome model or a correct propensity model | Done |
 | Nearest-neighbour matching on the propensity score (ATE, ATT) | No unmeasured confounding; overlap; a correct propensity model | Done |
 | Difference-in-differences (ATT, panel data) | Parallel trends: without treatment, both groups would have changed by the same amount | Done |
+| Instrumental variables (Wald, two-stage least squares) | An instrument that moves the treatment, reaches the outcome only through it, and is as good as random | Done |
 
 `aipw` combines the two approaches above: arm-by-arm outcome regressions,
 corrected by the propensity-weighted residuals. It stays on target when either
@@ -146,6 +147,49 @@ Passing the check is weaker evidence than failing it. In the tests the same
 0.1 drift, which moves the estimate by a third of the true effect, is caught
 only about half the time with 1,000 units, and almost always with 5,000. And
 parallel trends before treatment say nothing certain about after.
+
+## Unmeasured confounders: instrumental variables
+
+When a confounder was never measured and does change over time, neither
+adjustment nor differencing removes it. An instrument is a variable that
+moves the treatment, has no other route to the outcome, and is as good as
+randomly assigned, such as a randomised encouragement. Two-stage least
+squares keeps only the part of the treatment the instruments explain, and
+that part is free of the confounder.
+
+```python
+from causal_estimators import simulate_iv, two_stage_least_squares, wald_estimate
+
+study = simulate_iv(n=20_000, effect=1.0, confounding=1.0, seed=1)
+
+naive = two_stage_least_squares(study.t, study.t, study.y, study.X)
+print(naive.value)     # well above 1.0: t as its own instrument is plain regression
+
+iv = two_stage_least_squares(study.Z, study.t, study.y, study.X)
+print(iv.value)        # close to 1.0
+print(iv.ci)           # covers 1.0
+print(iv.first_stage_f)
+
+wald = wald_estimate(study.Z[:, 0], study.t, study.y)
+print(wald.value)      # close to 1.0: change in y over change in t across z
+```
+
+In `simulate_iv` an unmeasured confounder raises both the treatment dose and
+the outcome, so a regression of `y` on `t` and `X` overshoots, and the tests
+check that more data does not shrink that bias. The instruments are coin
+flips that shift the dose by `strength` each. `wald_estimate` is the
+one-binary-instrument case, the effect of `z` on `y` divided by its effect on
+`t`; the tests check it equals two-stage least squares there. Both intervals
+cover the truth about 95% of the time in the tests.
+
+Only one of the three assumptions can be checked from the data: that the
+instruments move the treatment. `first_stage_f` tests that, and both
+estimators raise a `WeakInstrumentWarning` when it is below 10. The warning
+matters. With ten instruments that each barely move the dose, the tests show
+two-stage least squares drifting back toward the confounded regression,
+keeping more than half of its bias, and its intervals covering the truth
+less than 90% of the time. The other two assumptions, no other route to the
+outcome and no link to the confounder, have to be argued rather than tested.
 
 ## Where each estimator breaks
 
