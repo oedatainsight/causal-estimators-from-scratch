@@ -191,6 +191,37 @@ keeping more than half of its bias, and its intervals covering the truth
 less than 90% of the time. The other two assumptions, no other route to the
 outcome and no link to the confounder, have to be argued rather than tested.
 
+## How strong would an unmeasured confounder have to be?
+
+"No unmeasured confounding" cannot be tested, but it can be put on a scale:
+how badly would it have to fail before the conclusion changed?
+
+For a binary outcome, `e_value` answers with a single number. It is the
+smallest risk ratio a hidden confounder would need with both the treatment
+and the outcome to produce the observed ratio when the treatment does nothing.
+
+```python
+from causal_estimators import e_value, risk_ratio, simulate_hidden_confounder
+
+hidden = simulate_hidden_confounder(n=50_000, risk_ratio=1.0, seed=1)
+observed = risk_ratio(hidden.t, hidden.y)
+print(observed.value)            # about 1.87, though the treatment does nothing
+print(observed.ci)               # nowhere near 1
+
+needed = e_value(observed)
+print(needed.point)              # about 3.2: what a confounder would need
+print(needed.interval)           # about 3.0: to bring the interval to 1
+print(hidden.rr_treatment)       # 4.0: the hidden one clears it
+print(hidden.rr_outcome)         # 3.0
+```
+
+A confounder with both associations below the E-value cannot explain the
+result on its own. One that clears it could, which is not the same as did.
+`confounding_bias_factor` is the bound underneath: the most a confounder of a
+given strength can inflate a risk ratio. The tests check that no confounder
+in a grid of simulated ones beats the bound, and that it is reached when
+every treated unit carries the confounder.
+
 ## Where each estimator breaks
 
 `simulate_misspecified` adds an S-shaped term in one covariate to the true

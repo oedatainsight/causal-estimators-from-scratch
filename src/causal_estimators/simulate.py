@@ -290,3 +290,82 @@ def simulate_iv(
     t = strength * Z.sum(axis=1) + X @ treatment_weights + confounding * u + rng.normal(size=n)
     y = effect * t + X @ outcome_weights + confounding * u + rng.normal(scale=noise, size=n)
     return IVDataset(Z=Z, X=X, t=t, y=y, confounder=u, true_effect=float(effect))
+
+
+@dataclass(frozen=True)
+class HiddenConfounderDataset:
+    """One simulated study with a binary outcome and a hidden binary confounder.
+
+    Attributes:
+        t: binary treatment indicator, shape (n,).
+        y: binary outcome, shape (n,).
+        confounder: the hidden confounder, 0 or 1, shape (n,). Unobserved in a
+            real study; kept here so tests can see it.
+        true_risk_ratio: what treatment multiplies everyone's risk by.
+        rr_treatment: how many times more common one level of the confounder is
+            in one treatment group than in the other, in the population.
+        rr_outcome: how many times the confounder multiplies the risk.
+        confounded_risk_ratio: what the raw comparison of the two groups
+            converges to, in closed form.
+    """
+
+    t: np.ndarray
+    y: np.ndarray
+    confounder: np.ndarray
+    true_risk_ratio: float
+    rr_treatment: float
+    rr_outcome: float
+    confounded_risk_ratio: float
+
+
+def simulate_hidden_confounder(
+    n: int = 5_000,
+    risk_ratio: float = 1.0,
+    treated_if_exposed: float = 0.8,
+    treated_if_unexposed: float = 0.2,
+    rr_outcome: float = 3.0,
+    base_risk: float = 0.1,
+    seed: int | None = None,
+) -> HiddenConfounderDataset:
+    """Simulate a binary outcome whose only confounder is never observed.
+
+    Half the units carry a hidden trait ``u``. Carriers are treated with
+    probability ``treated_if_exposed`` and the rest with
+    ``treated_if_unexposed``; the outcome has risk::
+
+        P(y = 1) = base_risk * risk_ratio ** t * rr_outcome ** u
+
+    With the default ``risk_ratio = 1`` the treatment does nothing, and any
+    difference between the groups is the confounder's work.
+    """
+    if n < 10:
+        raise ValueError("n must be at least 10")
+    if not (0 < treated_if_exposed < 1 and 0 < treated_if_unexposed < 1):
+        raise ValueError("treatment probabilities must be strictly between 0 and 1")
+    if risk_ratio <= 0:
+        raise ValueError("risk_ratio must be positive")
+    if rr_outcome < 1:
+        raise ValueError("rr_outcome must be at least 1")
+    if not 0 < base_risk * max(risk_ratio, 1.0) * rr_outcome <= 1:
+        raise ValueError("base_risk is out of range: some unit's risk would not be in (0, 1]")
+
+    rng = np.random.default_rng(seed)
+    u = rng.binomial(1, 0.5, size=n)
+    t = rng.binomial(1, np.where(u == 1, treated_if_exposed, treated_if_unexposed))
+    y = rng.binomial(1, base_risk * risk_ratio**t * rr_outcome**u)
+
+    # Share of carriers among the treated and among the controls.
+    a, b = treated_if_exposed, treated_if_unexposed
+    share1 = a / (a + b)
+    share0 = (1 - a) / (2 - a - b)
+    ratios = (share1 / share0, (1 - share1) / (1 - share0))
+    inflation = (1 + (rr_outcome - 1) * share1) / (1 + (rr_outcome - 1) * share0)
+    return HiddenConfounderDataset(
+        t=t,
+        y=y,
+        confounder=u,
+        true_risk_ratio=float(risk_ratio),
+        rr_treatment=float(max(*ratios, 1 / ratios[0], 1 / ratios[1])),
+        rr_outcome=float(rr_outcome),
+        confounded_risk_ratio=float(risk_ratio * inflation),
+    )
