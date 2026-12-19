@@ -222,6 +222,33 @@ given strength can inflate a risk ratio. The tests check that no confounder
 in a grid of simulated ones beats the bound, and that it is reached when
 every treated unit carries the confounder.
 
+For `regression_adjustment`, `omitted_confounder_bound` asks the same question
+in partial R-squareds: the share of the leftover variation in the treatment,
+and in the outcome, that the missing covariate would explain. Here the
+strongest confounder is hidden on purpose:
+
+```python
+import numpy as np
+from causal_estimators import omitted_confounder_bound, partial_r2
+
+hidden, measured = data.X[:, 0], data.X[:, 1:]
+bound = omitted_confounder_bound(measured, data.t, data.y)
+print(bound.estimate.value)      # about 1.8, the true effect is 1.0
+print(bound.robustness_value)    # about 0.46: needed on both sides to reach zero
+print(bound.covariate_r2)        # the measured covariates' own two figures
+
+on_t = partial_r2(data.t, hidden, measured)
+on_y = partial_r2(data.y, hidden, np.column_stack([data.t, measured]))
+print(bound.worst_case(on_t, on_y).ci)  # covers 1.0
+```
+
+For one omitted covariate the formula is an identity, not an approximation:
+the tests check that it gives the estimate and standard error of the full
+regression exactly. For several it is an upper limit. The robustness value
+says this effect would not vanish entirely unless the hidden confounder
+explained 46% of what is left on each side. It does not say the estimate is
+right, and here it is off by 0.8.
+
 ## Where each estimator breaks
 
 `simulate_misspecified` adds an S-shaped term in one covariate to the true

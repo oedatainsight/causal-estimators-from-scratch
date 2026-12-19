@@ -11,7 +11,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .estimators import _Z_95, _check_inputs
+from .estimators import _Z_95, Estimate, _check_inputs
+from .iv import _as_matrix
 
 
 @dataclass(frozen=True)
@@ -119,3 +120,141 @@ def e_value(estimate: RiskRatio) -> EValue:
     else:
         interval = _e_value(low if low > 1 else high)
     return EValue(point=_e_value(estimate.value), interval=interval)
+
+
+def _residuals(a: np.ndarray, given: np.ndarray) -> np.ndarray:
+    return a - given @ np.linalg.lstsq(given, a, rcond=None)[0]
+
+
+def partial_r2(a: np.ndarray, b: np.ndarray, given: np.ndarray | None = None) -> float:
+    """Share of the variation left in ``a`` that ``b`` explains, given ``given``.
+
+    Regress both on ``[1, given]``; the squared correlation of the two sets
+    of residuals is the partial R-squared. It is symmetric in ``a`` and ``b``.
+    """
+    a = np.asarray(a, dtype=float)
+    b = np.asarray(b, dtype=float)
+    if a.ndim != 1 or a.shape != b.shape:
+        raise ValueError("a and b must be one-dimensional and the same length")
+    design = np.column_stack([np.ones(a.size), _as_matrix(given, a.size, "given")])
+    ra, rb = _residuals(a, design), _residuals(b, design)
+    # Residuals at rounding-error size mean there is nothing left to explain.
+    for raw, left in ((a, ra), (b, rb)):
+        if left @ left <= 1e-20 * (raw @ raw):
+            raise ValueError("a or b has no variation left after adjusting for given")
+    return float((ra @ rb) ** 2 / ((ra @ ra) * (rb @ rb)))
+
+
+@dataclass(frozen=True)
+class OmittedConfounderBound:
+    """How far an omitted confounder could move a regression estimate.
+
+    The strength of the confounder is given as two partial R-squareds:
+
+    - ``r2_treatment``: the share of the treatment's variation, beyond the
+      measured covariates, that the confounder explains.
+    - ``r2_outcome``: the share of the outcome's variation, beyond the
+      treatment and the measured covariates, that it explains.
+
+    Attributes:
+        estimate: the regression-adjustment estimate, with the classical
+            standard error (the one the formula is exact for).
+        df: residual degrees of freedom of that regression.
+        covariate_r2: one row per measured covariate with its own two partial
+            R-squareds, in the same order, as a yardstick.
+    """
+
+    estimate: Estimate
+    df: int
+    covariate_r2: np.ndarray
+
+    def max_bias(self, r2_treatment: float, r2_outcome: float) -> float:
+        """Size of the bias from leaving out a confounder this strong.
+
+        ::
+
+            bias = se * sqrt(df * r2_outcome * r2_treatment / (1 - r2_treatment))
+
+        This is the omitted-variable formula rewritten by Cinelli and Hazlett
+        (2020). It is an exact identity for a single omitted covariate, and
+        an upper limit for several acting together with that total strength.
+        The direction is not determined by the strengths.
+        """
+        if not 0 <= r2_treatment < 1:
+            raise ValueError("r2_treatment must be in [0, 1)")
+        if not 0 <= r2_outcome <= 1:
+            raise ValueError("r2_outcome must be in [0, 1]")
+        scale = r2_outcome * r2_treatment / (1 - r2_treatment)
+        return float(self.estimate.se * np.sqrt(self.df * scale))
+
+    def worst_case(self, r2_treatment: float, r2_outcome: float) -> Estimate:
+        """The estimate after adding a confounder this strong that flatters it.
+
+        Moves the estimate by ``max_bias`` toward zero, and past it if the
+        confounder is strong enough. The standard error is the one the longer
+        regression would report.
+        """
+        bias = self.max_bias(r2_treatment, r2_outcome)
+        value = self.estimate.value - np.copysign(bias, self.estimate.value)
+        se = self.estimate.se * np.sqrt(
+            (1 - r2_outcome) / (1 - r2_treatment) * self.df / (self.df - 1)
+        )
+        return Estimate(float(value), float(se), self.estimate.n, "omitted_confounder_worst_case")
+
+    @property
+    def robustness_value(self) -> float:
+        """Strength at which a confounder could bring the estimate to zero.
+
+        A confounder whose two partial R-squareds are both below this number
+        cannot do it. It solves ``max_bias(rv, rv) = abs(estimate)``, and is
+        about the estimate only: losing significance takes less.
+        """
+        f2 = (self.estimate.value / self.estimate.se) ** 2 / self.df
+        return float((np.sqrt(f2**2 + 4 * f2) - f2) / 2)
+
+
+def omitted_confounder_bound(
+    X: np.ndarray | None, t: np.ndarray, y: np.ndarray
+) -> OmittedConfounderBound:
+    """Sensitivity of ``regression_adjustment`` to a covariate left out of ``X``.
+
+    Runs the same regression of ``y`` on ``[1, t, X]`` and returns an object
+    that says how far a confounder of any given strength could have moved the
+    coefficient on ``t``. ``X`` may be ``None`` when nothing was measured.
+
+    Each measured covariate's own partial R-squareds are reported too, so a
+    strength can be read as "as strong as income". Treat that as a rough
+    guide: the outcome figure conditions on the treatment, which ties
+    otherwise unrelated confounders together.
+    """
+    t, y = _check_inputs(t, y)
+    n = y.size
+    X = _as_matrix(X, n, "X")
+    design = np.column_stack([np.ones(n), t, X])
+    df = n - design.shape[1]
+    if df < 2:
+        raise ValueError("need at least two more units than regression coefficients")
+
+    left = _residuals(t.astype(float), np.column_stack([np.ones(n), X]))
+    if left @ left <= 1e-20 * n:
+        raise ValueError("X determines the treatment exactly")
+    value = (left @ y) / (left @ left)
+    residuals = _residuals(y, design)
+    se = np.sqrt(residuals @ residuals / df / (left @ left))
+    if residuals @ residuals <= 1e-20 * (y @ y):
+        raise ValueError("the regression fits y exactly, leaving nothing for a confounder")
+
+    rows = []
+    for j in range(X.shape[1]):
+        others = np.delete(X, j, axis=1)
+        rows.append(
+            (
+                partial_r2(t, X[:, j], others),
+                partial_r2(y, X[:, j], np.column_stack([t, others])),
+            )
+        )
+    return OmittedConfounderBound(
+        estimate=Estimate(float(value), float(se), int(n), "regression_adjustment"),
+        df=int(df),
+        covariate_r2=np.array(rows, dtype=float).reshape(-1, 2),
+    )

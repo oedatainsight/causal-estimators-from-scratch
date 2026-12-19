@@ -27,7 +27,16 @@ from .overlap import (
     propensity_histogram,
     trim_mask,
 )
-from .sensitivity import EValue, RiskRatio, confounding_bias_factor, e_value, risk_ratio
+from .sensitivity import (
+    EValue,
+    OmittedConfounderBound,
+    RiskRatio,
+    confounding_bias_factor,
+    e_value,
+    omitted_confounder_bound,
+    partial_r2,
+    risk_ratio,
+)
 from .simulate import (
     Dataset,
     HiddenConfounderDataset,
@@ -53,6 +62,7 @@ __all__ = [
     "LogisticFit",
     "MatchingEstimate",
     "MisspecifiedDataset",
+    "OmittedConfounderBound",
     "OverlapSummary",
     "PanelDataset",
     "PropensityHistogram",
@@ -70,7 +80,9 @@ __all__ = [
     "fit_logistic",
     "inverse_propensity_weighting",
     "ipw_weights",
+    "omitted_confounder_bound",
     "overlap_summary",
+    "partial_r2",
     "propensity_histogram",
     "propensity_score_matching",
     "regression_adjustment",

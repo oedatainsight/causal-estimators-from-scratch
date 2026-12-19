@@ -16,7 +16,7 @@ that check it against simulated data where the true effect is known.
 - [x] Difference-in-differences with a panel simulator and a parallel-trends check
 - [x] Instrumental variables (Wald and two-stage least squares) with a weak-instrument warning
 - [x] Sensitivity analysis: E-values for a risk ratio
-- [ ] Sensitivity analysis: a simple omitted-confounder bound for regression
+- [x] Sensitivity analysis: a simple omitted-confounder bound for regression
 - [ ] Heterogeneous effects: T-learner and S-learner on a simulator with effect modification
 - [ ] Bootstrap confidence intervals as an alternative to the analytic ones
 - [ ] `compare` command that runs every estimator on one dataset and prints a table
