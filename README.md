@@ -377,6 +377,31 @@ print(balance_table(data.X, data.t, names=["age", "income", "visits"]))
 Balance on the measured covariates says nothing about confounders that were
 never measured.
 
+- `bootstrap` gives any estimator an interval by resampling units with
+  replacement and running it again, instead of relying on a derived standard
+  error. That covers quantities with no formula in this package, such as a
+  difference in medians.
+
+```python
+import numpy as np
+from causal_estimators import bootstrap
+
+again = bootstrap(aipw, data.X, data.t, data.y, n_resamples=500, seed=0)
+print(again.se, robust.se)     # both about 0.018
+print(again.ci)                # covers 1.0
+
+def median_gap(t, y):
+    return np.median(y[t == 1]) - np.median(y[t == 0])
+
+trial = simulate_confounded(n=2_000, confounding=0.0, seed=3)
+print(bootstrap(median_gap, trial.t, trial.y, seed=0).ci)  # covers 1.0
+```
+
+The interval can be `"percentile"` (the default), `"basic"` or `"normal"`.
+Resampling measures noise, not bias: the tests bootstrap the naive comparison
+under confounding and its interval still misses the truth. It is not valid
+for nearest-neighbour matching, which should keep its analytic standard error.
+
 See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## Conventions

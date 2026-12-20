@@ -1,6 +1,7 @@
 """Causal effect estimators from scratch, tested against known truths."""
 
 from .balance import BalanceTable, balance_table, standardized_mean_differences
+from .bootstrap import BootstrapEstimate, bootstrap
 from .did import EventStudy, difference_in_differences, event_study
 from .estimators import (
     Estimate,
@@ -55,6 +56,7 @@ from .simulate import (
 
 __all__ = [
     "BalanceTable",
+    "BootstrapEstimate",
     "Dataset",
     "EValue",
     "EffectModel",
@@ -75,6 +77,7 @@ __all__ = [
     "WeakInstrumentWarning",
     "aipw",
     "balance_table",
+    "bootstrap",
     "confounding_bias_factor",
     "difference_in_differences",
     "difference_in_means",
