@@ -369,3 +369,67 @@ def simulate_hidden_confounder(
         rr_outcome=float(rr_outcome),
         confounded_risk_ratio=float(risk_ratio * inflation),
     )
+
+
+@dataclass(frozen=True)
+class HeterogeneousDataset(Dataset):
+    """A ``Dataset`` where the effect differs between units.
+
+    ``true_ate`` is the average effect in the population; the average over
+    the units drawn is ``effect.mean()``.
+
+    Attributes:
+        effect: each unit's own treatment effect, shape (n,). Unobserved in a
+            real study, where only one of the two outcomes is ever seen.
+    """
+
+    effect: np.ndarray
+
+
+def simulate_heterogeneous(
+    n: int = 2000,
+    ate: float = 1.0,
+    modification: float = 1.0,
+    confounding: float = 1.0,
+    treatment_offset: float = -1.0,
+    n_covariates: int = 3,
+    noise: float = 1.0,
+    seed: int | None = None,
+) -> HeterogeneousDataset:
+    """Simulate a study where the first covariate changes the effect.
+
+    The design is that of ``simulate_confounded`` with an effect that depends
+    on ``X[:, 0]``::
+
+        effect = ate + modification * X[:, 0]
+        y = effect * t + X @ b + noise
+        propensity = sigmoid(treatment_offset + confounding * X @ a)
+
+    The covariates have mean 0, so the population average effect is ``ate``.
+    With ``modification`` as large as ``ate``, the treatment harms the units
+    whose first covariate is below -1.
+
+    A negative ``treatment_offset`` makes the treated the smaller group. That
+    matters for methods that assume one constant effect: they average the
+    effects with most weight where treated and controls overlap best, and
+    with an offset that is no longer the middle of the population.
+    """
+    if n < 2:
+        raise ValueError("n must be at least 2")
+    if n_covariates < 1:
+        raise ValueError("n_covariates must be at least 1")
+    if noise < 0:
+        raise ValueError("noise must be non-negative")
+
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, n_covariates))
+    weights = np.linspace(1.0, 0.5, n_covariates)
+
+    propensity = 1.0 / (1.0 + np.exp(-(treatment_offset + confounding * (X @ weights))))
+    t = rng.binomial(1, propensity)
+    effect = ate + modification * X[:, 0]
+    y = effect * t + X @ weights + rng.normal(scale=noise, size=n)
+
+    return HeterogeneousDataset(
+        X=X, t=t, y=y, propensity=propensity, true_ate=float(ate), effect=effect
+    )

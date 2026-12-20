@@ -58,6 +58,7 @@ then a fair coin flip.
 | Inverse propensity weighting (Horvitz-Thompson, Hajek) | No unmeasured confounding; overlap; a correct propensity model | Done |
 | Doubly robust (AIPW) | No unmeasured confounding; overlap; a correct outcome model or a correct propensity model | Done |
 | Nearest-neighbour matching on the propensity score (ATE, ATT) | No unmeasured confounding; overlap; a correct propensity model | Done |
+| T-learner and S-learner (effects that vary with the covariates) | No unmeasured confounding; overlap; outcome linear in the covariates within each arm | Done |
 | Difference-in-differences (ATT, panel data) | Parallel trends: without treatment, both groups would have changed by the same amount | Done |
 | Instrumental variables (Wald, two-stage least squares) | An instrument that moves the treatment, reaches the outcome only through it, and is as good as random | Done |
 
@@ -93,6 +94,43 @@ With poor overlap that roughly halves the spread of the estimate in the
 tests, at the price of answering for the matched units only. The standard
 error is the Abadie-Imbens one for matching with replacement and treats the
 propensity score as known.
+
+## Who benefits: the T-learner and the S-learner
+
+The estimators above give one number for everyone. `t_learner` and
+`s_learner` estimate the effect as a function of the covariates: they predict
+each unit's outcome with and without treatment and subtract. The T-learner
+fits two regressions, one per arm. The S-learner fits one, with treatment as a
+feature, and the effect varies only with the columns named as `modifiers`.
+
+```python
+from causal_estimators import s_learner, simulate_heterogeneous, t_learner
+
+varied = simulate_heterogeneous(n=20_000, ate=1.0, modification=1.0, seed=1)
+model = t_learner(varied.X, varied.t, varied.y)
+people = [[-2, 0, 0], [0, 0, 0], [2, 0, 0]]
+print(model.predict(people))   # close to -1, 1 and 3: some are harmed
+print(model.interval(people))  # lower and upper ends, one per row
+print(model.ate.value)         # close to 1.0
+
+flat = s_learner(varied.X, varied.t, varied.y)
+print(flat.predict(people))    # about 1.29 three times
+named = s_learner(varied.X, varied.t, varied.y, modifiers=[0])
+print(named.predict(people))   # close to -1, 1 and 3 again
+```
+
+With no modifiers the S-learner is regression adjustment, and the tests check
+that it misses twice here: it cannot show that the effect varies, and its
+single number is not the average effect either. It weights units by how well
+treated and controls overlap, and in this study that favours the units who
+gain more. With every column as a modifier it gives the T-learner's
+predictions. With only the right one it is more precise than the T-learner;
+with the wrong one it reports no variation along the column that matters.
+
+Both assume no unmeasured confounding, overlap, and outcomes linear in the
+covariates within each arm. The intervals are for the average effect among
+units with those covariates, not for one person's effect, and they are
+pointwise: look at enough of them and some will miss.
 
 ## Panel data: difference-in-differences
 
