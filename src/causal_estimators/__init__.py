@@ -2,6 +2,7 @@
 
 from .balance import BalanceTable, balance_table, standardized_mean_differences
 from .bootstrap import BootstrapEstimate, bootstrap
+from .compare import METHODS, Comparison, ComparisonRow, compare
 from .did import EventStudy, difference_in_differences, event_study
 from .estimators import (
     Estimate,
@@ -55,8 +56,11 @@ from .simulate import (
 )
 
 __all__ = [
+    "METHODS",
     "BalanceTable",
     "BootstrapEstimate",
+    "Comparison",
+    "ComparisonRow",
     "Dataset",
     "EValue",
     "EffectModel",
@@ -78,6 +82,7 @@ __all__ = [
     "aipw",
     "balance_table",
     "bootstrap",
+    "compare",
     "confounding_bias_factor",
     "difference_in_differences",
     "difference_in_means",

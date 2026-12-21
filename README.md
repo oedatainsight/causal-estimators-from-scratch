@@ -318,6 +318,62 @@ A confidence interval accounts for noise, not for a wrong model: more data
 only narrows it around the wrong number. Set `outcome_curve=0.0` or
 `treatment_curve=0.0` to make that model right again.
 
+## Every estimator at once: `compare`
+
+`compare` runs every estimator that takes covariates, a treatment and an
+outcome on the same data, with default settings, and lines the answers up.
+It is also a command:
+
+```bash
+causal-estimators compare study.csv --treatment treated --outcome spend
+causal-estimators compare --simulate --n 2000 --confounding 2.5 --seed 0
+```
+
+The CSV file needs a header row and numbers only; the covariates are every
+other column unless `--covariates` names them, and `--methods` picks a subset.
+With `--simulate` the data comes from `simulate_confounded` and the true
+effect is known, so the table says which intervals cover it. That second
+command, a study with poor overlap, prints:
+
+```
+method                  target   estimate       se        95% interval  covers
+difference in means     ATE         2.891    0.061      [2.772, 3.010]      no
+regression adjustment   ATE         1.015    0.064      [0.889, 1.141]     yes
+IPW (Hajek)             ATE         1.429    0.126      [1.182, 1.677]      no
+IPW (Horvitz-Thompson)  ATE         1.378    0.085      [1.211, 1.545]      no
+AIPW (doubly robust)    ATE         1.101    0.085      [0.935, 1.267]     yes
+propensity matching     ATE         1.308    0.154      [1.007, 1.610]      no
+propensity matching     ATT         1.320    0.258      [0.813, 1.826]     yes
+T-learner (average)     ATE         1.014    0.065      [0.887, 1.140]     yes
+2000 units; true effect 1
+```
+
+Here the outcome really is linear, so the estimators that model it hold up,
+and the ones that lean on the propensity score alone struggle with a few
+huge weights or poor matches. The tests check that the adjusting estimators
+agree within 0.05 of each other in a large study with moderate confounding,
+and that with poor overlap they spread at least three times as far apart as
+with good overlap. With real data there is no `covers`
+column: disagreement says which assumption to look at, not which answer is
+right.
+
+```python
+from causal_estimators import compare
+
+table = compare(data.X, data.t, data.y, truth=data.true_ate)
+print(table)
+print(table["aipw"].ci)  # each row's Estimate, by method name
+print(table.spread)      # largest minus smallest ATE estimate
+```
+
+The S-learner is left out because with no modifiers it is regression
+adjustment, and difference-in-differences and instrumental variables are left
+out because they need panel data or an instrument. An estimator that cannot
+run on the data, such as AIPW with fewer treated units than regression
+coefficients, gets a row saying why instead of stopping the others, and any
+warning it raised, such as perfect separation in the propensity model, is
+listed under the table.
+
 ## Supporting pieces
 
 - `simulate_confounded` generates a study with a known effect and a known
@@ -410,7 +466,7 @@ See [ROADMAP.md](ROADMAP.md) for what comes next.
   95% interval.
 - Every estimator has a test that recovers a known effect, and a coverage test
   showing its interval contains the truth about as often as it claims.
-- Only NumPy at runtime.
+- Only NumPy at runtime (the command line uses the standard library).
 
 ## License
 
