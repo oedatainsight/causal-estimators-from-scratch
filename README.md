@@ -49,6 +49,19 @@ print(robust.ci)       # covers 1.0, narrower than the weighting interval
 Set `confounding=0.0` and the same estimator is unbiased, because treatment is
 then a fair coin flip.
 
+## Worked notebook
+
+[One dataset, every estimator](notebooks/one_dataset_every_estimator.ipynb)
+runs everything here on a single simulated study and says what each estimator
+assumed. One confounder is never measured, so the methods that adjust for
+covariates agree with each other on the wrong answer, while
+difference-in-differences and instrumental variables recover the right one.
+The outputs are saved in the file, so it can be read on GitHub without running
+it, and the tests re-run it and check that they still match.
+
+The data comes from `simulate_study`, which has measured covariates, a hidden
+confounder, a randomised encouragement and outcomes before and after treatment.
+
 ## What's here
 
 | Estimator | Assumes | Status |
