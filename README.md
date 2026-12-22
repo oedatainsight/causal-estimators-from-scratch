@@ -8,6 +8,17 @@ the other half: writing each estimator by hand to be sure I know what it
 assumes, and checking that it recovers a known truth when the assumptions hold
 and fails in the expected way when they don't.
 
+**Contents:**
+[Worked notebook](#worked-notebook) ·
+[Estimators](#whats-here) ·
+[Varying effects](#who-benefits-the-t-learner-and-the-s-learner) ·
+[Panel data](#panel-data-difference-in-differences) ·
+[Instruments](#unmeasured-confounders-instrumental-variables) ·
+[Sensitivity](#how-strong-would-an-unmeasured-confounder-have-to-be) ·
+[Where each breaks](#where-each-estimator-breaks) ·
+[Compare command](#every-estimator-at-once-compare) ·
+[Supporting pieces](#supporting-pieces)
+
 ## Install
 
 ```bash
@@ -64,16 +75,16 @@ confounder, a randomised encouragement and outcomes before and after treatment.
 
 ## What's here
 
-| Estimator | Assumes | Status |
+| Estimator | Function | Assumes |
 | --- | --- | --- |
-| Difference in means | Randomised treatment | Done |
-| Regression adjustment | No unmeasured confounding; outcome linear in the covariates | Done |
-| Inverse propensity weighting (Horvitz-Thompson, Hajek) | No unmeasured confounding; overlap; a correct propensity model | Done |
-| Doubly robust (AIPW) | No unmeasured confounding; overlap; a correct outcome model or a correct propensity model | Done |
-| Nearest-neighbour matching on the propensity score (ATE, ATT) | No unmeasured confounding; overlap; a correct propensity model | Done |
-| T-learner and S-learner (effects that vary with the covariates) | No unmeasured confounding; overlap; outcome linear in the covariates within each arm | Done |
-| Difference-in-differences (ATT, panel data) | Parallel trends: without treatment, both groups would have changed by the same amount | Done |
-| Instrumental variables (Wald, two-stage least squares) | An instrument that moves the treatment, reaches the outcome only through it, and is as good as random | Done |
+| Difference in means | `difference_in_means` | Randomised treatment |
+| Regression adjustment | `regression_adjustment` | No unmeasured confounding; outcome linear in the covariates |
+| Inverse propensity weighting (Horvitz-Thompson, Hajek) | `inverse_propensity_weighting` | No unmeasured confounding; overlap; a correct propensity model |
+| Doubly robust (AIPW) | `aipw` | No unmeasured confounding; overlap; a correct outcome model or a correct propensity model |
+| Nearest-neighbour matching on the propensity score (ATE, ATT) | `propensity_score_matching` | No unmeasured confounding; overlap; a correct propensity model |
+| T-learner and S-learner (effects that vary with the covariates) | `t_learner`, `s_learner` | No unmeasured confounding; overlap; outcome linear in the covariates within each arm |
+| Difference-in-differences (ATT, panel data) | `difference_in_differences` | Parallel trends: without treatment, both groups would have changed by the same amount |
+| Instrumental variables (Wald, two-stage least squares) | `wald_estimate`, `two_stage_least_squares` | An instrument that moves the treatment, reaches the outcome only through it, and is as good as random |
 
 `aipw` combines the two approaches above: arm-by-arm outcome regressions,
 corrected by the propensity-weighted residuals. It stays on target when either
@@ -471,14 +482,17 @@ Resampling measures noise, not bias: the tests bootstrap the naive comparison
 under confounding and its interval still misses the truth. It is not valid
 for nearest-neighbour matching, which should keep its analytic standard error.
 
-See [ROADMAP.md](ROADMAP.md) for what comes next.
+[ROADMAP.md](ROADMAP.md) lists what was planned; all of it is done.
 
 ## Conventions
 
-- Every estimator returns an `Estimate` with a value, a standard error and a
-  95% interval.
+- Every estimator gives an `Estimate` with a value, a standard error and a 95%
+  interval. The two learners return a model of the effect, with the average as
+  its `.ate`.
 - Every estimator has a test that recovers a known effect, and a coverage test
   showing its interval contains the truth about as often as it claims.
+- The Python examples on this page are run by the tests in order, and the
+  results marked "close to 1.0" or "covers 1.0" are checked.
 - Only NumPy at runtime (the command line uses the standard library).
 
 ## License
