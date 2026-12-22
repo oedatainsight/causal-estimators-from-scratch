@@ -47,12 +47,14 @@ from .simulate import (
     IVDataset,
     MisspecifiedDataset,
     PanelDataset,
+    StudyDataset,
     simulate_confounded,
     simulate_heterogeneous,
     simulate_hidden_confounder,
     simulate_iv,
     simulate_misspecified,
     simulate_panel,
+    simulate_study,
 )
 
 __all__ = [
@@ -78,6 +80,7 @@ __all__ = [
     "PanelDataset",
     "PropensityHistogram",
     "RiskRatio",
+    "StudyDataset",
     "WeakInstrumentWarning",
     "aipw",
     "balance_table",
@@ -108,6 +111,7 @@ __all__ = [
     "simulate_iv",
     "simulate_misspecified",
     "simulate_panel",
+    "simulate_study",
     "standardized_mean_differences",
     "t_learner",
     "trim_mask",

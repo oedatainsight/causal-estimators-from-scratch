@@ -433,3 +433,101 @@ def simulate_heterogeneous(
     return HeterogeneousDataset(
         X=X, t=t, y=y, propensity=propensity, true_ate=float(ate), effect=effect
     )
+
+
+@dataclass(frozen=True)
+class StudyDataset:
+    """One simulated study with enough in it to run every estimator.
+
+    Attributes:
+        X: measured covariates, shape (n, n_covariates). They confound.
+        z: a randomised encouragement, 0 or 1, shape (n,). It makes treatment
+            more likely and has no other route to the outcome.
+        t: binary treatment indicator, shape (n,). Treatment runs from
+            ``treatment_start`` on.
+        y: outcomes, shape (n, n_periods), one column per period.
+        treatment_start: first treated period.
+        confounder: a second kind of confounder, fixed over time and never
+            measured, shape (n,). Unobserved in a real study; kept here so an
+            analysis can be repeated with it to see what it was doing.
+        true_effect: the effect of treatment on every unit in every period
+            from ``treatment_start`` on, so it is the ATE and the ATT.
+    """
+
+    X: np.ndarray
+    z: np.ndarray
+    t: np.ndarray
+    y: np.ndarray
+    treatment_start: int
+    confounder: np.ndarray
+    true_effect: float
+
+
+def simulate_study(
+    n: int = 5_000,
+    effect: float = 1.0,
+    hidden: float = 1.0,
+    encouragement: float = 1.5,
+    n_periods: int = 6,
+    treatment_start: int = 3,
+    n_covariates: int = 3,
+    noise: float = 1.0,
+    seed: int | None = None,
+) -> StudyDataset:
+    """Simulate one study that every estimator in the package can be run on.
+
+    It has measured covariates ``X``, an unmeasured trait ``u``, a randomised
+    encouragement ``z``, and outcomes before and after treatment::
+
+        P(t = 1) = sigmoid(X @ a + hidden * u + encouragement * (z - 0.5))
+        y[i, k] = X_i @ b + hidden * u_i + l_k + effect * t_i * (k >= start) + noise
+
+    with a shock ``l_k`` shared by all units in period ``k``. What each kind
+    of estimator can do with it depends on ``hidden``:
+
+    - Adjusting for ``X`` is enough only at ``hidden = 0``.
+    - Difference-in-differences works at any value, because ``u`` and ``X``
+      have the same influence in every period.
+    - Instrumental variables work at any value, because ``z`` is random and
+      reaches ``y`` only through ``t``.
+
+    So with ``hidden`` other than 0, the estimators split by which assumption
+    they make, not by how carefully they model the covariates.
+    """
+    if n < 10:
+        raise ValueError("n must be at least 10")
+    if n_covariates < 1:
+        raise ValueError("n_covariates must be at least 1")
+    if n_periods < 2:
+        raise ValueError("n_periods must be at least 2")
+    if not 1 <= treatment_start <= n_periods - 1:
+        raise ValueError("treatment_start must leave at least one pre and one post period")
+    if noise < 0:
+        raise ValueError("noise must be non-negative")
+
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, n_covariates))
+    u = rng.normal(size=n)
+    z = rng.binomial(1, 0.5, size=n)
+    treatment_weights = np.linspace(0.6, 0.3, n_covariates)
+    outcome_weights = np.linspace(1.0, 0.5, n_covariates)
+
+    log_odds = X @ treatment_weights + hidden * u + encouragement * (z - 0.5)
+    t = rng.binomial(1, 1.0 / (1.0 + np.exp(-log_odds)))
+    periods = np.arange(n_periods)
+    shocks = 0.3 * periods + rng.normal(scale=0.5, size=n_periods)
+    y = (
+        (X @ outcome_weights + hidden * u)[:, None]
+        + shocks[None, :]
+        + effect * t[:, None] * (periods >= treatment_start)[None, :]
+        + rng.normal(scale=noise, size=(n, n_periods))
+    )
+    return StudyDataset(
+        X=X,
+        z=z,
+        t=t,
+        y=y,
+        treatment_start=int(treatment_start),
+        confounder=u,
+        true_effect=float(effect),
+    )
